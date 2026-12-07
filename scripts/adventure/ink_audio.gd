@@ -52,6 +52,9 @@ func _make(label: StringName) -> AudioStreamWAV:
 			tone = 234.0
 			time = 0.19
 			noise = 0.18
+		&"gong":
+			tone = 112.0
+			time = 0.82
 	var data := PackedByteArray()
 	var count := roundi(time * RATE)
 	data.resize(count * 2)
@@ -59,6 +62,15 @@ func _make(label: StringName) -> AudioStreamWAV:
 	rand.seed = 97283
 	for i in count:
 		var t := float(i) / RATE
+		if label == &"gong":
+			# A drum-like dong: a low membrane that falls in pitch, plus a wooden knock.
+			var membrane := 58.0 + 122.0 * exp(-t * 4.7)
+			var skin := sin(TAU * membrane) * 0.78
+			skin += sin(TAU * membrane * 2.03) * 0.24 * exp(-t * 15.0)
+			skin += rand.randf_range(-0.05, 0.05) * exp(-t * 26.0)
+			var struck := minf(t * 700.0, 1.0) * exp(-t * 8.4) * (1.0 - smoothstep(time * 0.74, time, t))
+			data.encode_s16(i * 2, roundi(24400.0 * struck * clampf(skin, -1.0, 1.0)))
+			continue
 		var env := minf(t * 620.0, 1.0) * exp(-t * (4.4 if ringing else 17.5)) * (1.0 - smoothstep(time * 0.83, time, t))
 		var f := tone * (t if ringing else 0.18 + (t - 0.18) * exp(-t * 1.55))
 		var value := sin(TAU * f) * 0.62

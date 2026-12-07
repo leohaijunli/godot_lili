@@ -10,10 +10,14 @@ const Seedling = preload("res://scripts/adventure/seedling.gd")
 const MossBeast = preload("res://scripts/adventure/moss_beast.gd")
 const Art = preload("res://scripts/adventure/ink_art.gd")
 const Sound = preload("res://scripts/adventure/ink_audio.gd")
+const Gong = preload("res://scripts/adventure/gong.gd")
 const GOLD := Color("d89b52")
 const AMBER := Color("e4bd76")
 const INDIGO := Color("739886")
 const RUST := Color("b55f48")
+const RESIN_MAX := 3
+const GONG_SPOT := Vector3(0.92, 0.012, 5.44)
+const GONG_REACH := 1.22
 
 const GOALS := [
 	"循着松脂味，找到旧桥铃", "靠近桥铃，用棍尾敲响它", "打退吐籽团，打开旧桥", "穿过旧桥，去对岸看看",
@@ -40,6 +44,14 @@ var checkpoint := false
 var peaceful := false
 var cone_found := false
 var shake_enabled := true
+var resin := 0
+var _resin_seen := false
+var _scent_seen := false
+var gong: Gong
+var carrying_gong := false
+var _gong_seen := false
+var _gong_played := false
+var _gong_beat := 0.34
 
 var _shots: Array[Shot] = []
 var _effects: Node3D
@@ -76,6 +88,9 @@ func _ready() -> void:
 	beast = MossBeast.new()
 	add_child(beast)
 	beast.idle_at(Land.BOSS)
+	gong = Gong.new()
+	gong.position = GONG_SPOT
+	add_child(gong)
 	seedling.spat.connect(func(origin: Vector3, aim: Vector3) -> void: _spawn_seed(origin, aim, false))
 	beast.spat.connect(func(origin: Vector3, aim: Vector3) -> void: _spawn_seed(origin, aim, true))
 	beast.warned.connect(func() -> void: _audio.cue(&"step", -12.0))
@@ -139,7 +154,8 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 	_player_shadow.position = hero.position + Vector3(0.068, -0.021, -0.13)
 	_player_shadow.rotation.y = hero.rig.rotation.y
-	land.show_trails(hero.sniffing and page in [Page.TRACE_BELL, Page.RING_BELL], hero.sniffing and page == Page.TRACE_CONE, hero.position)
+	land.show_trails(hero.sniffing and page in [Page.TRACE_BELL, Page.RING_BELL], hero.sniffing and page == Page.TRACE_CONE, hero.position, hero.sniffing)
+	_tick_gong(delta)
 	_show_markers()
 
 
@@ -384,20 +400,108 @@ func _space_from_actor(delta: float) -> void:
 
 
 func _on_use() -> void:
+	var source := land.nearest_resin(hero.position, 1.62)
+	if source >= 0:
+		_collect_resin(source)
+		return
 	if page == Page.TRACE_CONE and cone_found and _distance(hero.position, Land.CONE) < 1.45:
 		land.cone.hide()
 		_audio.cue(&"parry", -15.0)
 		_turn_page(Page.RETURN_CONE, "把松果带回去，靠近它再按 F。")
-	elif page == Page.RETURN_CONE and _distance(hero.position, beast.position) < 2.3:
+		return
+	if page == Page.RETURN_CONE and _distance(hero.position, beast.position) < 2.3:
 		_end_encounter(true)
-	elif page == Page.FRAGMENT and _distance(hero.position, Land.FRAGMENT) < 1.68:
+		return
+	if page == Page.FRAGMENT and _distance(hero.position, Land.FRAGMENT) < 1.68:
 		land.fragment.hide()
 		_puff(Land.FRAGMENT, AMBER, 2.79, 0.93)
 		_audio.cue(&"win", -7.0)
 		hero.enabled = false
 		_turn_page(Page.END)
-	elif page == Page.RING_BELL:
+		return
+	if carrying_gong:
+		_place_gong()
+		return
+	if _distance(hero.position, gong.position) < GONG_REACH:
+		_lift_gong()
+		return
+	if _smear_resin():
+		return
+	if page == Page.RING_BELL:
 		_show_tip("桥铃用棍尾敲响，不用捡起。", 2.0)
+
+
+func _lift_gong() -> void:
+	carrying_gong = true
+	gong.hide()
+	_audio.cue(&"step", -16.0)
+	_show_tip("锣拿起来了。按 F 放在身后，尾巴会替你敲。" if not _gong_seen else "锣换到你背上了。", 4.4 if not _gong_seen else 2.0)
+	_gong_seen = true
+
+
+func _place_gong() -> void:
+	carrying_gong = false
+	var spot := hero.position - hero.heading * 1.05
+	var plank := absf(spot.x - 0.10) < 1.34 and spot.z < -0.62 and spot.z > -5.72
+	gong.position = Vector3(spot.x, 0.086 if plank else 0.012, spot.z)
+	gong.show()
+	_gong_beat = 0.34
+	_audio.cue(&"step", -18.0)
+	_show_tip("锣就在尾巴旁边。站稳，听它敲。" if not _gong_played else "又把锣放回身后了。", 3.4 if not _gong_played else 1.8)
+	_gong_played = true
+
+
+func _tick_gong(delta: float) -> void:
+	if carrying_gong or lost or page == Page.END:
+		return
+	var behind := hero.position - hero.heading * 0.95
+	if Vector2(gong.position.x - behind.x, gong.position.z - behind.z).length() > 0.62:
+		_gong_beat = 0.34
+		return
+	if hero.action == Player.Action.DASH or hero.action == Player.Action.STAGGER:
+		return
+	_gong_beat -= delta
+	if _gong_beat > 0.0:
+		return
+	_gong_beat = 0.50 if hero.burst_left > 0.0 else 0.78
+	gong.strike()
+	hero.rig.whip()
+	_audio.cue(&"gong", -7.0)
+	_puff(gong.position, GOLD, 0.86, 0.44)
+	_shake = maxf(_shake, 0.055)
+
+
+func _collect_resin(index: int) -> void:
+	var spot := land.resin_sources[index].position
+	land.take_resin(index)
+	resin = mini(RESIN_MAX, resin + 1)
+	_audio.cue(&"parry", -13.0)
+	_puff(spot, AMBER, 0.94, 0.48)
+	_show_tip("松脂到手。按 F 抹在地面，闻味时它替你记住这段路。" if not _resin_seen else "又采到一份松脂。", 4.6 if not _resin_seen else 2.4)
+	_resin_seen = true
+
+
+func _smear_resin() -> bool:
+	if resin <= 0:
+		return false
+	var spot := hero.position + hero.heading * 0.66
+	# The old planks sit higher than the bank, so a mark laid there rides with them.
+	var plank := absf(spot.x - 0.10) < 1.34 and spot.z < -0.62 and spot.z > -5.72
+	land.plant_scent(spot, 0.086 if plank else 0.0)
+	resin -= 1
+	_audio.cue(&"step", -19.0)
+	_puff(spot, AMBER, 0.72, 0.42)
+	_show_tip("气味点会一直留在原地。闻味时，它周围的一段香路都会亮着。" if not _scent_seen else "又留下一个气味点。", 4.6 if not _scent_seen else 2.4)
+	_scent_seen = true
+	return true
+
+
+func _resin_hint() -> String:
+	if land.nearest_resin(hero.position, 1.62) >= 0:
+		return "F 采松脂"
+	if resin > 0:
+		return "F 抹气味"
+	return "松树根有松脂"
 
 
 func _end_encounter(as_friend: bool) -> void:
@@ -455,7 +559,17 @@ func _reset_start() -> void:
 	_imprint = Vector3.INF
 	_last_rush = -1
 	_saved_sparks = 0
+	resin = 0
+	_resin_seen = false
+	_scent_seen = false
+	carrying_gong = false
+	_gong_seen = false
+	_gong_played = false
+	_gong_beat = 0.34
+	gong.position = GONG_SPOT
+	gong.show()
 	_clear_seeds()
+	land.restore_resin()
 	land.open_bridge(false)
 	land.cone.hide()
 	land.fragment.hide()
@@ -550,6 +664,24 @@ func _show_markers() -> void:
 			imminent = _distance(hero.position, at) < 1.68
 			label = "F · 领取碎片" if imminent else "风铃碎片"
 			radius = 1.30
+	if not at.is_finite() and not lost:
+		if carrying_gong:
+			at = hero.position - hero.heading * 1.05
+			label = "F · 放下锣"
+			imminent = true
+			radius = 0.40
+		elif _distance(hero.position, gong.position) < 2.40:
+			at = gong.position
+			label = "F · 拿起锣" if _distance(hero.position, gong.position) < GONG_REACH else "一面小锣"
+			imminent = _distance(hero.position, gong.position) < GONG_REACH
+			radius = 0.72
+		else:
+			var source := land.nearest_resin(hero.position, 2.15)
+			if source >= 0:
+				at = land.resin_sources[source].position
+				label = "F · 采松脂"
+				imminent = true
+				radius = 0.44
 	_focus_ring.visible = at.is_finite() and not lost and page != Page.SEEDLING
 	var screen_point := Vector2.INF
 	if at.is_finite():
@@ -564,6 +696,7 @@ func _show_markers() -> void:
 		"boss": beast.health if page == Page.BEAST else -1, "boss_hint": _beast_hint(),
 		"lost": lost, "complete": page == Page.END, "peaceful": peaceful, "checkpoint": checkpoint,
 		"mark": screen_point, "mark_label": label, "emphasize": imminent, "hurt": _hurt_wash,
+		"resin": resin, "resin_hint": _resin_hint(),
 	})
 
 

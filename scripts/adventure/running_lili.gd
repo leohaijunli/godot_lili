@@ -19,6 +19,7 @@ var _gait := 0.0
 var _running := 0.0
 var _crouch := 0.0
 var _sniff := 0.0
+var _whip := 0.0
 
 
 func _ready() -> void:
@@ -59,6 +60,10 @@ func _part(label: String, mesh: Mesh, at: Vector3, parent: Node3D, limb := false
 	return piece
 
 
+func whip() -> void:
+	_whip = 1.0
+
+
 func animate(delta: float, speed: float, yaw: float, mode: int, age: float, sniffing: bool, hot: bool) -> void:
 	_time += delta
 	var blend := 1.0 - exp(-delta * 14.0)
@@ -90,7 +95,8 @@ func animate(delta: float, speed: float, yaw: float, mode: int, age: float, snif
 		var snap := smoothstep(0.015, 0.219, age)
 		sweep = lerpf(1.11, -1.25, snap) * (1.0 - smoothstep(0.23, 0.40, age))
 	_tail.position.y = 1.638 + bounce - _crouch * 0.15
-	_tail.rotation = Vector3(0.19 + (0.14 if hot else 0.0) - 0.31 * _crouch, sweep + sin(_time * (8.5 if hot else 4.4)) * (0.10 + 0.13 * _running), 0.0)
+	_whip = maxf(0.0, _whip - delta * 1.85)
+	_tail.rotation = Vector3(0.19 + (0.14 if hot else 0.0) - 0.31 * _crouch, sweep + sin(_time * (8.5 if hot else 4.4)) * (0.10 + 0.13 * _running) + sin(_time * 23.0) * _whip * 0.46, 0.0)
 	var blink_clock := fposmod(_time, 4.1)
 	var blink := smoothstep(3.89, 3.97, blink_clock) * (1.0 - smoothstep(3.99, 4.09, blink_clock))
 	for eye in _eyes:

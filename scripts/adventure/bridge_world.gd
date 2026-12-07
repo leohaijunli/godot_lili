@@ -52,6 +52,7 @@ func _ready() -> void:
 	_groves()
 	_banks()
 	_props()
+	_resin()
 	_finish_reeds()
 	bell_trail = _trail([
 		Vector3(-0.43, 0.02, 6.20), Vector3(-0.73, 0.02, 5.04), Vector3(-1.18, 0.02, 4.26),
@@ -221,6 +222,80 @@ func _props() -> void:
 	Art.diamond(fragment, Vector3(-0.19, 0.96, 0.12), Vector3(0.042, 0.059, 0.040), Art.dye("ffdda1", 0, 0.78))
 
 
+func _resin() -> void:
+	var sap := Art.dye("e0a45c", 0.18, 0.52)
+	var drip := Art.dye("b6763b", 0.26, 0.34)
+	for i in RESIN_SPOTS.size():
+		var source := Node3D.new()
+		source.name = "Pine resin %d" % (i + 1)
+		source.position = RESIN_SPOTS[i]
+		add_child(source)
+		Art.wash(source, Vector3(0, -0.020, 0), Vector2(1.06, 0.94), Color(0.44, 0.32, 0.15, 0.33))
+		Art.pebble(source, Vector3(-0.11, 0.031, 0.05), Vector3(0.083, 0.052, 0.079), sap, 9)
+		Art.pebble(source, Vector3(0.04, 0.053, -0.03), Vector3(0.112, 0.079, 0.104), sap, 10)
+		Art.pebble(source, Vector3(0.13, 0.026, 0.09), Vector3(0.062, 0.043, 0.058), sap, 8)
+		Art.pebble(source, Vector3(-0.03, 0.019, 0.14), Vector3(0.049, 0.036, 0.055), sap, 8)
+		Art.stem(source, Vector3(0.035, 0.118, -0.018), Vector3(0.012, 0.004, 0.012), 0.013, 0.035, drip, 7)
+		resin_sources.append(source)
+		resin_taken.append(false)
+
+
+func nearest_resin(at: Vector3, within: float) -> int:
+	var found := -1
+	var best := within
+	for i in resin_sources.size():
+		if resin_taken[i]:
+			continue
+		var gap := Vector2(at.x - resin_sources[i].position.x, at.z - resin_sources[i].position.z).length()
+		if gap <= best:
+			best = gap
+			found = i
+	return found
+
+
+func take_resin(index: int) -> void:
+	if index < 0 or index >= resin_sources.size() or resin_taken[index]:
+		return
+	resin_taken[index] = true
+	var source := resin_sources[index]
+	var shrink := create_tween()
+	shrink.tween_property(source, "scale", Vector3.ONE * 0.08, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	shrink.tween_callback(source.hide)
+
+
+func plant_scent(at: Vector3, lift := 0.0) -> Node3D:
+	var mark := Node3D.new()
+	mark.name = "Own scent"
+	mark.position = Vector3(at.x, lift, at.z)
+	add_child(mark)
+	var ring := Art.wash(mark, Vector3(0, 0.036, 0), Vector2(1.24, 1.12), Color(0.87, 0.59, 0.25, 0.66), 1)
+	ring.name = "Scent ring"
+	Art.wash(mark, Vector3(0.03, 0.030, -0.02), Vector2(0.66, 0.60), Color(0.72, 0.45, 0.18, 0.45))
+	var bead := Art.pebble(mark, Vector3(0, 0.049, 0), Vector3(0.089, 0.024, 0.083), Art.dye("c98f4c", 0.10, 0.33), 9)
+	bead.name = "Scent bead"
+	var drop := Art.dye("e7ac61", 0.14, 0.62)
+	for i in 3:
+		var angle := 1.7 + float(i) * 2.1
+		Art.pebble(mark, Vector3(cos(angle) * 0.22, 0.022, sin(angle) * 0.19), Vector3(0.041, 0.020, 0.038), drop, 7)
+	mark.set_meta(&"ring", ring)
+	scent_marks.append(mark)
+	return mark
+
+
+func clear_scent() -> void:
+	for mark in scent_marks:
+		mark.queue_free()
+	scent_marks.clear()
+
+
+func restore_resin() -> void:
+	clear_scent()
+	for i in resin_sources.size():
+		resin_taken[i] = false
+		resin_sources[i].scale = Vector3.ONE
+		resin_sources[i].show()
+
+
 func _reed_pocket(at: Vector3, factor: float, count: int, gold: bool) -> void:
 	for i in count:
 		var a := _rand.randf_range(-PI, PI)
@@ -287,16 +362,33 @@ func _trail(waypoints: Array[Vector3], ink: Color, dotted: bool) -> Node3D:
 	return mark
 
 
-func show_trails(bell_active: bool, cone_active: bool, source: Vector3) -> void:
+func show_trails(bell_active: bool, cone_active: bool, source: Vector3, breathing := false) -> void:
 	_switch_trail(bell_trail, bell_active, source)
 	_switch_trail(cone_trail, cone_active, source)
+	for i in scent_marks.size():
+		var ring := scent_marks[i].get_meta(&"ring") as MeshInstance3D
+		if not is_instance_valid(ring):
+			continue
+		var pulse := 0.5 + 0.5 * sin(_time * 2.35 + float(i) * 1.9)
+		var mat := ring.material_override as ShaderMaterial
+		mat.set_shader_parameter("opacity", 0.34 + (0.30 + 0.24 * pulse if breathing else 0.0))
+		ring.scale = Vector3.ONE * (1.0 + (0.045 + 0.05 * pulse) * (1.0 if breathing else 0.4))
 
 
 func _switch_trail(container: Node3D, active: bool, source: Vector3) -> void:
 	container.visible = active
 	if active:
 		for node: Node3D in container.get_children():
-			node.visible = node.position.distance_squared_to(source) < 43.0
+			node.visible = _scented(node, source)
+
+
+func _scented(node: Node3D, source: Vector3) -> bool:
+	if node.position.distance_squared_to(source) < 43.0:
+		return true
+	for mark in scent_marks:
+		if node.position.distance_squared_to(mark.position) < SCENT_REACH:
+			return true
+	return false
 
 
 func ring_bell() -> void:
@@ -317,3 +409,8 @@ func _process(delta: float) -> void:
 		fragment.rotation.y = _time * 1.25
 	if cone.visible:
 		cone.rotation.y = _time * 0.64
+	for i in resin_sources.size():
+		if resin_taken[i]:
+			continue
+		var breathe := 1.0 + 0.052 * sin(_time * 2.15 + float(i) * 1.7)
+		resin_sources[i].scale = Vector3(breathe, 1.0 + (breathe - 1.0) * 1.4, breathe)

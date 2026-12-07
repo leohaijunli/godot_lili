@@ -61,7 +61,7 @@ func _layout() -> void:
 		_portrait.position = Vector2(x + 11.0 * _s, y)
 		_portrait.size = Vector2(147, 42) * _s
 	else:
-		_portrait.position = Vector2(size.x - margin - 109.0 * _s, margin + 62.0 * _s)
+		_portrait.position = Vector2(size.x - margin - 109.0 * _s, margin + 88.0 * _s)
 		_portrait.size = Vector2(109, 34) * _s
 	for b in [_retry, _portrait]:
 		b.add_theme_font_size_override("font_size", maxi(10, roundi(14.0 * _s)))
@@ -110,11 +110,23 @@ func _header() -> void:
 	_diamond(goal.position + Vector2(24, 27) * _s, 4.0 * _s, RED)
 	_text("当前目标", goal.position + Vector2(36, 30) * _s, 12, RED)
 	_text(String(_frame.goal), goal.position + Vector2(20, 56) * _s, 20, UMBER)
-	var hp := Rect2(Vector2(size.x - m - 195.0 * _s, m), Vector2(195, 53) * _s)
+	var hp := Rect2(Vector2(size.x - m - 195.0 * _s, m), Vector2(195, 76) * _s)
 	draw_style_box(_panel(CREAM, LINE, 8, true), hp)
 	_text("爪力", hp.position + Vector2(14, 32) * _s, 13, UMBER)
 	for i in 5:
 		_heart(hp.position + Vector2(63 + i * 25, 27) * _s, 9.0 * _s, RED if i < int(_frame.hearts) else Color("c4b28f"))
+	_rule(hp.position + Vector2(12, 45) * _s, hp.position + Vector2(183, 45) * _s)
+	_text("松脂", hp.position + Vector2(14, 65) * _s, 12, UMBER)
+	for i in 3:
+		var bead := hp.position + Vector2(58 + i * 20, 61) * _s
+		var filled := i < int(_frame.get("resin", 0))
+		if filled:
+			draw_circle(bead, 5.4 * _s, Color("c98b3f"))
+			draw_circle(bead + Vector2(-1.4, -1.5) * _s, 1.9 * _s, Color("f3d7a2"))
+		else:
+			draw_circle(bead, 5.2 * _s, Color("b3a583"))
+			draw_circle(bead, 3.9 * _s, Color(0.985, 0.949, 0.855, 1.0))
+	_text(String(_frame.get("resin_hint", "")), hp.position + Vector2(112, 66) * _s, 11, QUIET)
 	if int(_frame.boss) >= 0:
 		_boss_meter(goal.position + Vector2(10, 83) * _s, 403.0 * _s)
 

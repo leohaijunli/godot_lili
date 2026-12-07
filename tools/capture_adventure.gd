@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --path . --resolution 1440x900 --script res://tools/capture_adventure.gd -- res://preview/old-bridge.png [scent|arena|reward]
+## godot --path . --resolution 1440x900 --script res://tools/capture_adventure.gd -- res://preview/old-bridge.png [scent|arena|reward|gong]
 
 const Chapter = preload("res://scripts/adventure/old_bridge.gd")
 const Land = preload("res://scripts/adventure/bridge_world.gd")
@@ -33,6 +33,15 @@ func _view() -> void:
 			world.land.open_bridge(true)
 			world.hero.position = Land.FRAGMENT + Vector3(0.72, 0, 1.05)
 			world._end_encounter(true)
+		"gong":
+			world.hero.position = Vector3(1.42, 0.012, 6.06)
+			world.hero.heading = Vector3(-0.94, 0, 0.34).normalized()
+			world._collect_resin(0)
+			world.carrying_gong = true
+			world._place_gong()
+			world.gong.strike()
+			world.hero.rig.whip()
+			world._show_tip("锣就摆在尾巴旁边，尾巴一甩就咚的一声。", 4.2)
 	world._update_camera(1.0, true)
 	for i in 18:
 		await process_frame

@@ -29,6 +29,8 @@ func _run() -> void:
 	_expect(game.hero.position.distance_to(initial) > 0.72, "Movement input moves the four-legged rig")
 	var trial := Transform3D(Basis.IDENTITY, Vector3(0.11, 0.012, -0.02))
 	_expect(game.hero.test_move(trial, Vector3(0, 0, -0.95)), "Red cord physically blocks the initial bridge")
+	await _resin()
+	await _gong()
 
 	if await _reach_beast():
 		await _combat()
@@ -41,8 +43,57 @@ func _run() -> void:
 	else:
 		_expect(false, "Bridge can be played a second time")
 	if failures == 0:
-		print("Adventure checks passed: movement, locked bridge, scent, bell, seed parry, boss tells, burst, combat and peaceful endings, checkpoint.")
+		print("Adventure checks passed: movement, locked bridge, pine resin, scent marks, tail gong, scent, bell, seed parry, boss tells, burst, combat and peaceful endings, checkpoint.")
 	quit(int(failures > 0))
+
+
+func _resin() -> void:
+	game.hero.position = Land.RESIN_SPOTS[0] + Vector3(0.0, 0.0, 0.62)
+	await _ticks(3)
+	await _hold(&"tale_use", 4)
+	_expect(game.resin == 1, "F collects pine resin from the root")
+	_expect(game.land.resin_taken[0], "Collected resin leaves the root")
+	game.hero.position = Vector3(-3.30, 0.012, 4.90)
+	game.hero.heading = Vector3(0.0, 0, 1)
+	await _ticks(3)
+	await _hold(&"tale_use", 4)
+	_expect(game.resin == 0 and game.land.scent_marks.size() == 1, "F smears a scent mark and spends the resin")
+	if game.land.scent_marks.is_empty():
+		return
+	var mark: Node3D = game.land.scent_marks[0]
+	_expect(mark.position.distance_to(Vector3(-3.30, 0.012, 5.56)) < 0.5, "The mark lands just ahead of the dog")
+	var near_cone: Node3D = _closest_dot(game.land.cone_trail, Vector3(1.10, 0, -10.70))
+	var far_cone: Node3D = _closest_dot(game.land.cone_trail, Vector3(4.90, 0, -14.20))
+	game.land.plant_scent(Vector3(1.10, 0, -10.70))
+	game.land.show_trails(false, true, Vector3(-6.30, 0, -8.80), true)
+	_expect(near_cone.visible, "A scent mark keeps the nearby trail readable")
+	_expect(not far_cone.visible, "A scent mark does not reveal the whole trail")
+	game.land.clear_scent()
+	game.land.show_trails(false, false, Vector3.ZERO, false)
+
+
+func _gong() -> void:
+	game.hero.position = Vector3(0.92, 0.012, 6.42)
+	game.hero.heading = Vector3(0.0, 0, -1)
+	await _ticks(3)
+	await _hold(&"tale_use", 4)
+	_expect(game.carrying_gong and not game.gong.visible, "F lifts the little gong")
+	game.hero.position = Vector3(1.60, 0.012, 6.10)
+	game.hero.heading = Vector3(1.0, 0, 0)
+	await _ticks(3)
+	await _hold(&"tale_use", 4)
+	_expect(not game.carrying_gong and game.gong.visible, "F sets the gong down again")
+	_expect(game.gong.position.distance_to(Vector3(0.60, 0.012, 6.10)) < 0.22, "The gong lands right beside the tail")
+	var before := game.gong.strikes
+	await _ticks(96)
+	_expect(game.gong.strikes > before, "The tail swings into the gong and drums on its own")
+	game.hero.position = Vector3(1.60, 0.012, 2.60)
+	await _ticks(4)
+	var settled := game.gong.strikes
+	await _ticks(64)
+	_expect(game.gong.strikes == settled, "Stepping away stops the drumming")
+	game.hero.position = Land.START
+	await _ticks(3)
 
 
 func _reach_beast() -> bool:
@@ -116,6 +167,10 @@ func _peace() -> void:
 	await _hold(&"tale_retry", 3)
 	_expect(not game.lost and game.hero.hearts == Player.MAX_HEARTS, "Retry replenishes the dog's health")
 	_expect(game.hero.position.distance_to(Land.CHECKPOINT) < 0.25 and game.page == Chapter.Page.BEAST, "Retry resumes at the bridge checkpoint")
+	game.hero.position = Land.RESIN_SPOTS[2] + Vector3(0.36, 0, 0.48)
+	await _ticks(3)
+	await _hold(&"tale_use", 4)
+	_expect(game.resin == 1, "The far bank also has resin to collect")
 	game.hero.position = game.beast.position + Vector3(-2.63, 0, 0.20)
 	game.beast.expose(4.0)
 	await _hold(&"tale_plead", 35)
@@ -125,8 +180,9 @@ func _peace() -> void:
 	game.hero.position = Land.CONE + Vector3(0, 0, 0.63)
 	await _hold(&"tale_sniff", 20)
 	_expect(game.cone_found and game.land.cone.visible, "The second trail uncovers a real pickup")
+	var marks_before := game.land.scent_marks.size()
 	await _hold(&"tale_use", 6)
-	_expect(game.page == Chapter.Page.RETURN_CONE, "F picks up the pinecone")
+	_expect(game.page == Chapter.Page.RETURN_CONE and game.resin == 1 and game.land.scent_marks.size() == marks_before, "F still picks up the pinecone while carrying resin")
 	game.hero.position = game.beast.position + Vector3(1.83, 0, 0.20)
 	await _hold(&"tale_use", 6)
 	_expect(game.page == Chapter.Page.FRAGMENT and game.peaceful and game.beast.health == Beast.MAX_HEALTH, "The pinecone opens the same route without combat damage")
@@ -137,6 +193,17 @@ func _claim() -> void:
 	game.hero.position = Land.FRAGMENT + Vector3(0.35, 0, 0.79)
 	await _hold(&"tale_use", 6)
 	_expect(game.page == Chapter.Page.END and not game.hero.enabled, "Fragment collection reaches the ending")
+
+
+func _closest_dot(container: Node3D, at: Vector3) -> Node3D:
+	var best: Node3D = null
+	var best_gap := INF
+	for node: Node3D in container.get_children():
+		var gap := node.position.distance_squared_to(at)
+		if gap < best_gap:
+			best_gap = gap
+			best = node
+	return best
 
 
 func _ticks(count: int) -> void:

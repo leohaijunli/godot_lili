@@ -52,6 +52,7 @@ var carrying_gong := false
 var _gong_seen := false
 var _gong_played := false
 var _gong_beat := 0.34
+var _bridge_nudged := false
 
 var _shots: Array[Shot] = []
 var _effects: Node3D
@@ -99,6 +100,8 @@ func _ready() -> void:
 		_puff(beast.position, RUST, 1.01, 0.33))
 	beast.exposed.connect(func() -> void: _puff(beast.position, GOLD, 0.99, 0.57))
 	hero.tail_struck.connect(_on_tail)
+	hero.paw_struck.connect(_on_paw)
+	hero.pounce_landed.connect(_on_pounce)
 	hero.plea_cast.connect(_on_plea)
 	hero.dash_started.connect(_on_dash)
 	hero.burst_started.connect(_on_burst)
@@ -122,6 +125,8 @@ func _physics_process(delta: float) -> void:
 		_show_tip("已开启镜头震动" if shake_enabled else "已关闭镜头震动", 2.0)
 	if lost or page == Page.END:
 		return
+	if Input.is_action_just_pressed(&"tale_burst") and hero.sparks < 3 and hero.burst_left <= 0.0:
+		_show_tip("起劲还没攒满。甩尾把飞来的种子打回去，攒到 3 格再按 E。", 3.4)
 	var previous_rush := beast.position
 	beast.step(delta, hero.position)
 	seedling.step(delta, hero.position)
@@ -164,13 +169,16 @@ func _progress(delta: float) -> void:
 		Page.TRACE_BELL:
 			if _distance(hero.position, Land.BELL) <= 1.78 and _is_sniffing(delta, 0.20):
 				_turn_page(Page.RING_BELL, "找到了！贴近一点，左键敲响旧桥铃。")
+			elif not _bridge_nudged and _distance(hero.position, Vector3(0.10, 0, -0.40)) < 1.30:
+				_bridge_nudged = true
+				_show_tip("红绳拦着桥。先按住右键闻一闻，沿芦苇边的松脂味找到旧桥铃。", 4.0)
 		Page.CROSS:
 			if hero.position.z < -7.27:
 				checkpoint = true
 				_saved_sparks = hero.sparks
 				beast.wake(Land.BOSS)
 				hero.hearts = Player.MAX_HEARTS
-				_turn_page(Page.BEAST, "苔甲兽！红墨是冲撞路线，先横移躲开。")
+				_turn_page(Page.BEAST, "苔甲兽！点它自动扑咬，或按空格重撞。先横移躲开直冲。")
 		Page.BEAST:
 			var nose_near := (beast.mode == MossBeast.Mode.PLEA and _distance(hero.position, beast.position) < 3.90)
 			nose_near = nose_near or (_imprint.is_finite() and _distance(hero.position, _imprint) < 2.15)
@@ -195,6 +203,100 @@ func _is_sniffing(delta: float, required: float) -> bool:
 	return _sniff_progress >= required
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if lost or page == Page.END or not hero.enabled:
+		return
+	get_viewport().set_input_as_handled()
+	if not _click_attack(click.position):
+		hero.swing_tail()
+
+
+func _click_attack(screen: Vector2) -> bool:
+	var pick := _enemy_at(screen)
+	if not pick.is_finite():
+		return false
+	var gap := _distance(hero.position, pick)
+	if gap <= 1.22:
+		hero.face_toward(pick)
+		hero.paw()
+	elif gap <= 1.90:
+		hero.face_toward(pick)
+		hero.swing_tail()
+	elif gap <= Player.POUNCE_RANGE:
+		hero.pounce(pick)
+	else:
+		hero.face_toward(pick)
+		_show_tip("太远了。先跑近一点再点它，莉莉会自己扑上去。", 2.3)
+	return true
+
+
+func _enemy_at(screen: Vector2) -> Vector3:
+	var best := Vector3.INF
+	var best_gap := INF
+	var scale := get_viewport().get_visible_rect().size.y / 900.0
+	var targets: Array = []
+	if page == Page.BEAST:
+		targets.append([beast.position + Vector3.UP * 0.55, 82.0])
+	if page == Page.SEEDLING and seedling.active:
+		targets.append([seedling.position + Vector3.UP * 0.36, 62.0])
+	for shot in _shots:
+		if shot.hostile:
+			targets.append([shot.mesh.position, 40.0])
+	for pair in targets:
+		var at: Vector3 = pair[0]
+		if camera.is_position_behind(at):
+			continue
+		var ahead := camera.unproject_position(at)
+		var gap := screen.distance_to(ahead)
+		var reach: float = float(pair[1]) * maxf(0.72, scale)
+		if gap < reach and gap < best_gap:
+			best_gap = gap
+			best = at
+	return best
+
+
+func _on_paw() -> void:
+	_audio.cue(&"sweep", -17.0)
+	_puff(hero.position + hero.heading * 0.40, AMBER, 0.76, 0.29)
+	if page == Page.SEEDLING and seedling.active and _distance(hero.position, seedling.position) < Player.PAW_RADIUS + 0.30:
+		_hit_seedling(1)
+		return
+	if page == Page.BEAST and _distance(hero.position, beast.position) < Player.PAW_RADIUS + 0.62:
+		if beast.mode == MossBeast.Mode.PLEA:
+			beast.state_left = 0.0
+			_show_tip("它又警觉起来了。气味还留在这里。")
+			return
+		if beast.can_chip(hero.position):
+			_hit_beast(1, false)
+		else:
+			_puff(beast.position, RUST, 0.72, 0.34)
+			_audio.cue(&"step", -14.0)
+			_show_tip("前爪拍在硬壳上弹开了。等它冲空，从侧面拍。", 2.4)
+
+
+func _on_pounce(at: Vector3) -> void:
+	_audio.cue(&"hit", -13.0)
+	_puff(at, AMBER, 1.36, 0.53)
+	_shake = maxf(_shake, 0.09)
+	if page == Page.SEEDLING and seedling.active and _distance(at, seedling.position) < 1.34:
+		_hit_seedling(1)
+		return
+	if page == Page.BEAST and _distance(at, beast.position) < 1.46:
+		if beast.mode == MossBeast.Mode.PLEA:
+			beast.state_left = 0.0
+			_show_tip("扑到它面前，它又警觉起来了。")
+			return
+		if beast.can_chip(at):
+			_hit_beast(1, true)
+		else:
+			_puff(beast.position, RUST, 1.05, 0.40)
+			_audio.cue(&"step", -11.0)
+			_show_tip("扑在硬壳上滑开了。绕到侧面再扑。", 2.6)
+
+
 func _on_tail() -> void:
 	_audio.cue(&"sweep", -15.0)
 	_puff(hero.position - hero.heading * 0.24, AMBER, 1.04, 0.35)
@@ -204,7 +306,7 @@ func _on_tail() -> void:
 		seedling.position = Land.SEED
 		seedling.wake()
 		_puff(Land.BELL, GOLD, 1.57, 0.72)
-		_turn_page(Page.SEEDLING, "吐籽团来了！种子飞到近处时，甩尾把它打回去。", 5.2)
+		_turn_page(Page.SEEDLING, "吐籽团来了！点它自动扑咬，或把飞来的种子打回去。", 5.2)
 	elif page == Page.SEEDLING and seedling.active and _distance(hero.position, seedling.position) < Player.TAIL_RADIUS + 0.24:
 		_hit_seedling(1)
 	elif page == Page.BEAST and _distance(hero.position, beast.position) < Player.TAIL_RADIUS + 0.51:
@@ -267,12 +369,15 @@ func _resolve_dash() -> void:
 		else:
 			if beast.mode == MossBeast.Mode.PLEA:
 				beast.state_left = 0.0
+			else:
+				# A charge still rattles the shell; the exposed side takes double.
+				_hit_beast(1, false)
 			var away := hero.position - beast.position
 			if away.length_squared() > 0.02:
 				hero.move_and_collide(away.normalized() * 0.22)
 			_puff(hero.position, RUST, 0.83, 0.41)
 			_audio.cue(&"step", -10.0)
-			_show_tip("弹开了！从侧面撞亮起来的裂纹。", 2.15)
+			_show_tip("弹开了，但硬壳被震掉一点。侧面裂纹伤害更高。", 2.35)
 
 
 func _hit_seedling(damage: int) -> void:
@@ -337,6 +442,9 @@ func _step_seeds(delta: float) -> void:
 		if shot.hostile:
 			var gap := _segment_distance(hero.position, prior, here)
 			if hero.tail_live() and gap < Player.TAIL_RADIUS:
+				_reflect(shot)
+				continue
+			if hero.paw_live() and gap < Player.PAW_RADIUS + 0.18:
 				_reflect(shot)
 				continue
 			if gap < 0.53:
@@ -466,7 +574,7 @@ func _tick_gong(delta: float) -> void:
 	_gong_beat = 0.50 if hero.burst_left > 0.0 else 0.78
 	gong.strike()
 	hero.rig.whip()
-	_audio.cue(&"gong", -7.0)
+	_audio.cue(&"gong", -11.0)
 	_puff(gong.position, GOLD, 0.86, 0.44)
 	_shake = maxf(_shake, 0.055)
 
@@ -566,6 +674,7 @@ func _reset_start() -> void:
 	_gong_seen = false
 	_gong_played = false
 	_gong_beat = 0.34
+	_bridge_nudged = false
 	gong.position = GONG_SPOT
 	gong.show()
 	_clear_seeds()
@@ -693,6 +802,7 @@ func _show_markers() -> void:
 		"hearts": hero.hearts, "sparks": hero.sparks, "burst": hero.burst_left,
 		"charge": clampf(hero.age / Player.STRONG_HOLD, 0.0, 1.0) if hero.action == Player.Action.WINDUP else 0.0,
 		"tail": hero.action == Player.Action.TAIL, "plea": hero.action == Player.Action.PLEA,
+		"paw": hero.action == Player.Action.PAW, "pounce": hero.action == Player.Action.POUNCE,
 		"boss": beast.health if page == Page.BEAST else -1, "boss_hint": _beast_hint(),
 		"lost": lost, "complete": page == Page.END, "peaceful": peaceful, "checkpoint": checkpoint,
 		"mark": screen_point, "mark_label": label, "emphasize": imminent, "hurt": _hurt_wash,

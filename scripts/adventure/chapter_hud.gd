@@ -14,8 +14,8 @@ const OCHRE := Color("ad773c")
 const GREEN := Color("547b67")
 const CREAM := Color(0.98, 0.94, 0.84, 0.94)
 const SOFT := Color(0.98, 0.94, 0.84, 0.84)
-const KEYS := ["右键 / I", "左键 / J", "Q", "空格", "E"]
-const WORDS := ["闻味", "棍尾", "求饶", "冲撞", "撒欢"]
+const KEYS := ["右键 / I", "左键 / J", "K", "L", "Q", "空格", "E"]
+const WORDS := ["闻味", "棍尾", "前爪", "扑", "求饶", "冲撞", "撒欢"]
 
 var _s := 1.0
 var _frame: Dictionary = {}
@@ -144,23 +144,27 @@ func _boss_meter(at: Vector2, width: float) -> void:
 func _bottom() -> void:
 	var y := size.y - 94.0 * _s
 	var m := 34.0 * _s
-	var track_width := 750.0 * _s
+	var track_width := 840.0 * _s
 	var x := (size.x - track_width) * 0.5
 	var tray := Rect2(Vector2(x, y), Vector2(track_width, 62 * _s))
 	draw_style_box(_panel(CREAM, LINE, 9, true), tray)
-	for i in 5:
-		var col := x + track_width * float(i) / 5.0
-		var active: bool = [bool(_frame.trace), bool(_frame.tail), bool(_frame.plea), float(_frame.charge) > 0.0, int(_frame.sparks) == 3 or float(_frame.burst) > 0.0][i]
-		var tone := GREEN if i == 0 else (OCHRE if i == 4 else RED)
+	for i in KEYS.size():
+		var col := x + track_width * float(i) / KEYS.size()
+		var active: bool = [
+			bool(_frame.trace), bool(_frame.tail), bool(_frame.get("paw", false)),
+			bool(_frame.get("pounce", false)), bool(_frame.plea),
+			float(_frame.charge) > 0.0, int(_frame.sparks) == 3 or float(_frame.burst) > 0.0,
+		][i]
+		var tone := GREEN if i == 0 else (OCHRE if i == KEYS.size() - 1 else RED)
 		if i > 0:
 			_rule(Vector2(col, y + 12.0 * _s), Vector2(col, y + 50.0 * _s))
 		if active:
-			draw_style_box(_panel(Color(tone, 0.15), Color(tone, 0.31), 6), Rect2(Vector2(col + 4.0 * _s, y + 4.0 * _s), Vector2(track_width / 5.0 - 8.0 * _s, 54.0 * _s)))
+			draw_style_box(_panel(Color(tone, 0.15), Color(tone, 0.31), 6), Rect2(Vector2(col + 4.0 * _s, y + 4.0 * _s), Vector2(track_width / KEYS.size() - 8.0 * _s, 54.0 * _s)))
 		_diamond(Vector2(col + 15.0 * _s, y + 18.0 * _s), 3.0 * _s, tone)
 		_text(KEYS[i], Vector2(col + 25.0 * _s, y + 23.0 * _s), 12, tone)
 		_text(WORDS[i], Vector2(col + 14.0 * _s, y + 48.0 * _s), 19, UMBER)
-		if i == 3 and float(_frame.charge) > 0.0:
-			draw_line(Vector2(col + 77.0 * _s, y + 44.0 * _s), Vector2(col + (77.0 + 59.0 * float(_frame.charge)) * _s, y + 44.0 * _s), RED, 3.0 * _s, true)
+		if i == 5 and float(_frame.charge) > 0.0:
+			draw_line(Vector2(col + 64.0 * _s, y + 44.0 * _s), Vector2(col + (64.0 + 46.0 * float(_frame.charge)) * _s, y + 44.0 * _s), RED, 3.0 * _s, true)
 	var movement := Rect2(Vector2(m, y), Vector2(234, 62) * _s)
 	draw_style_box(_panel(SOFT, LINE, 8), movement)
 	_text("WASD / 方向键 · 移动", movement.position + Vector2(13, 24) * _s, 13, UMBER)

@@ -1,6 +1,8 @@
 extends CharacterBody3D
 
 signal tail_struck
+signal paw_struck
+signal pounce_landed(at: Vector3)
 signal plea_cast
 signal dash_started(powerful: bool)
 signal burst_started
@@ -8,11 +10,13 @@ signal use_requested
 signal wounded
 signal fainted
 
-enum Action { REST, WALK, WINDUP, DASH, RECOVERY, TAIL, PLEA, STAGGER }
+enum Action { REST, WALK, WINDUP, DASH, RECOVERY, TAIL, PLEA, STAGGER, PAW, POUNCE }
 const RunningLili = preload("res://scripts/adventure/running_lili.gd")
 const MAX_HEARTS := 5
 const STRONG_HOLD := 0.29
 const TAIL_RADIUS := 1.34
+const PAW_RADIUS := 1.14
+const POUNCE_RANGE := 3.90
 
 var action: Action = Action.REST
 var age := 0.0
@@ -29,6 +33,7 @@ var invulnerable := 0.0
 var dash_power := false
 var dash_number := 0
 var dash_wait := 0.0
+var pounce_wait := 0.0
 var impact_pause := 0.0
 var _dash_aim := Vector3.FORWARD
 var _stagger_aim := Vector3.ZERO
@@ -54,6 +59,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	invulnerable = maxf(0.0, invulnerable - delta)
 	dash_wait = maxf(0.0, dash_wait - delta)
+	pounce_wait = maxf(0.0, pounce_wait - delta)
 	burst_left = maxf(0.0, burst_left - delta)
 	if not enabled:
 		velocity = Vector3.ZERO
@@ -107,6 +113,24 @@ func _physics_process(delta: float) -> void:
 				tail_struck.emit()
 			if age >= 0.39:
 				_change(Action.WALK)
+		Action.PAW:
+			velocity = velocity.move_toward(heading * 1.05, delta * 30.0)
+			if age >= 0.072 and not _emitted:
+				_emitted = true
+				paw_struck.emit()
+			if age >= 0.30:
+				_change(Action.WALK)
+		Action.POUNCE:
+			if age < 0.30:
+				velocity = heading * (9.4 if burst_left > 0.0 else 8.6)
+			else:
+				velocity = velocity.move_toward(Vector3.ZERO, delta * 26.0)
+			if age >= 0.27 and not _emitted:
+				_emitted = true
+				pounce_landed.emit(position)
+			if age >= 0.52:
+				pounce_wait = 0.72
+				_change(Action.WALK)
 		Action.PLEA:
 			velocity = velocity.move_toward(Vector3.ZERO, delta * 32.0)
 			if age >= 0.27 and not _emitted:
@@ -138,6 +162,10 @@ func _walk(direction: Vector3, delta: float) -> void:
 		action = Action.REST
 	if Input.is_action_just_pressed(&"tale_tail"):
 		_change(Action.TAIL)
+	elif Input.is_action_just_pressed(&"tale_paw"):
+		_change(Action.PAW)
+	elif Input.is_action_just_pressed(&"tale_pounce") and pounce_wait <= 0.0:
+		_change(Action.POUNCE)
 	elif Input.is_action_just_pressed(&"tale_plead"):
 		_change(Action.PLEA)
 	elif Input.is_action_just_pressed(&"tale_dash") and dash_wait <= 0.0:
@@ -185,6 +213,38 @@ func tail_live() -> bool:
 	return action == Action.TAIL and age >= 0.075 and age <= 0.298
 
 
+func paw_live() -> bool:
+	return action == Action.PAW and age >= 0.048 and age <= 0.208
+
+
+func face_toward(at: Vector3) -> void:
+	var flat := Vector3(at.x - position.x, 0.0, at.z - position.z)
+	if flat.length_squared() > 0.0009:
+		heading = flat.normalized()
+
+
+func swing_tail() -> bool:
+	if action not in [Action.REST, Action.WALK, Action.RECOVERY]:
+		return false
+	_change(Action.TAIL)
+	return true
+
+
+func paw() -> bool:
+	if action not in [Action.REST, Action.WALK, Action.RECOVERY]:
+		return false
+	_change(Action.PAW)
+	return true
+
+
+func pounce(at: Vector3) -> bool:
+	if pounce_wait > 0.0 or action not in [Action.REST, Action.WALK, Action.RECOVERY]:
+		return false
+	face_toward(at)
+	_change(Action.POUNCE)
+	return true
+
+
 func give_spark() -> void:
 	if burst_left <= 0.0:
 		sparks = mini(3, sparks + 1)
@@ -221,6 +281,7 @@ func restore(at: Vector3, saved_sparks := 0) -> void:
 	hearts = MAX_HEARTS
 	sparks = saved_sparks
 	dash_wait = 0.0
+	pounce_wait = 0.0
 	burst_left = 0.0
 	impact_pause = 0.0
 	invulnerable = 0.7

@@ -53,8 +53,8 @@ func _make(label: StringName) -> AudioStreamWAV:
 			time = 0.19
 			noise = 0.18
 		&"gong":
-			tone = 112.0
-			time = 0.82
+			tone = 196.0
+			time = 2.05
 	var data := PackedByteArray()
 	var count := roundi(time * RATE)
 	data.resize(count * 2)
@@ -63,13 +63,22 @@ func _make(label: StringName) -> AudioStreamWAV:
 	for i in count:
 		var t := float(i) / RATE
 		if label == &"gong":
-			# A drum-like dong: a low membrane that falls in pitch, plus a wooden knock.
-			var membrane := 58.0 + 122.0 * exp(-t * 4.7)
-			var skin := sin(TAU * membrane) * 0.78
-			skin += sin(TAU * membrane * 2.03) * 0.24 * exp(-t * 15.0)
-			skin += rand.randf_range(-0.05, 0.05) * exp(-t * 26.0)
-			var struck := minf(t * 700.0, 1.0) * exp(-t * 8.4) * (1.0 - smoothstep(time * 0.74, time, t))
-			data.encode_s16(i * 2, roundi(24400.0 * struck * clampf(skin, -1.0, 1.0)))
+			# A bronze hand gong: hard strike, then inharmonic partials that bloom and shimmer.
+			var strike := minf(t * 1400.0, 1.0)
+			var bloom := 1.0 - exp(-t * 26.0)
+			var metal := 0.0
+			metal += sin(TAU * (196.0 * (1.0 + 0.006 * exp(-t * 2.8))) * t) * 0.21 * exp(-t * 1.35)
+			metal += sin(TAU * 198.7 * t + 0.55 * sin(TAU * 3.4 * t)) * 0.15 * exp(-t * 1.5)
+			metal += sin(TAU * 319.0 * t) * 0.22 * exp(-t * 1.9)
+			metal += sin(TAU * 468.0 * t) * 0.19 * exp(-t * 2.4)
+			metal += sin(TAU * 541.0 * t) * 0.12 * exp(-t * 2.8)
+			metal += sin(TAU * 604.0 * t) * 0.14 * exp(-t * 3.1)
+			metal += sin(TAU * 811.0 * t) * 0.10 * exp(-t * 4.0)
+			metal += sin(TAU * 1132.0 * t) * 0.06 * exp(-t * 5.6)
+			var shimmer := 1.0 + 0.12 * sin(TAU * 5.3 * t + 0.9) * bloom
+			var knock := rand.randf_range(-0.55, 0.55) * exp(-t * 110.0)
+			var ring := strike * (1.0 - smoothstep(time * 0.80, time, t))
+			data.encode_s16(i * 2, roundi(22600.0 * ring * clampf(metal * shimmer + knock, -1.0, 1.0)))
 			continue
 		var env := minf(t * 620.0, 1.0) * exp(-t * (4.4 if ringing else 17.5)) * (1.0 - smoothstep(time * 0.83, time, t))
 		var f := tone * (t if ringing else 0.18 + (t - 0.18) * exp(-t * 1.55))

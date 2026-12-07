@@ -43,7 +43,7 @@ func _run() -> void:
 	else:
 		_expect(false, "Bridge can be played a second time")
 	if failures == 0:
-		print("Adventure checks passed: movement, locked bridge, pine resin, scent marks, tail gong, scent, bell, seed parry, boss tells, burst, combat and peaceful endings, checkpoint.")
+		print("Adventure checks passed: movement, locked bridge, pine resin, scent marks, tail gong, scent, bell, paw, pounce, click auto-aim, seed parry, boss tells, burst, combat and peaceful endings, checkpoint.")
 	quit(int(failures > 0))
 
 
@@ -106,6 +106,23 @@ func _reach_beast() -> bool:
 	_expect(game.page == Chapter.Page.SEEDLING, "Tail rings the bell and wakes the seedling")
 	if game.page != Chapter.Page.SEEDLING:
 		return false
+	var beetle := game.seedling
+	game.hero.position = beetle.position + Vector3(1.05, 0, 0.15)
+	game.hero.heading = Vector3(-1.0, 0, 0)
+	game.hero.velocity = Vector3.ZERO
+	await _ticks(2)
+	var pick := game._enemy_at(game.camera.unproject_position(beetle.position + Vector3.UP * 0.36))
+	_expect(pick.is_finite(), "Clicking the opponent resolves an auto-aim target")
+	await _hold(&"tale_paw", 4)
+	await _ticks(12)
+	_expect(beetle.health == 2, "The front paw swats the seedling")
+	game.hero.position = beetle.position + Vector3(2.26, 0, 0.08)
+	game.hero.heading = Vector3(-1.0, 0, 0)
+	game.hero.velocity = Vector3.ZERO
+	await _ticks(2)
+	await _hold(&"tale_pounce", 3)
+	await _ticks(36)
+	_expect(beetle.health == 1, "The jump pounce lands on the seedling")
 	game.hero.position = Land.SEED + Vector3(-2.92, 0, 0.32)
 	game.hero.velocity = Vector3.ZERO
 	var reflected := false

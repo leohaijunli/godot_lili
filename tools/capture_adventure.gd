@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --path . --resolution 1440x900 --script res://tools/capture_adventure.gd -- res://preview/old-bridge.png [scent|arena|reward|gong]
+## godot --path . --resolution 1440x900 --script res://tools/capture_adventure.gd -- res://preview/old-bridge.png [scent|arena|reward|gong|paw|pounce]
 
 const Chapter = preload("res://scripts/adventure/old_bridge.gd")
 const Land = preload("res://scripts/adventure/bridge_world.gd")
@@ -41,7 +41,25 @@ func _view() -> void:
 			world._place_gong()
 			world.gong.strike()
 			world.hero.rig.whip()
-			world._show_tip("锣就摆在尾巴旁边，尾巴一甩就咚的一声。", 4.2)
+			world._show_tip("锣就摆在尾巴旁边，尾巴一甩就铛的一声。", 4.2)
+		"paw":
+			world.land.open_bridge(true)
+			world.hero.position = Vector3(-1.20, 0.012, -9.27)
+			world.hero.heading = Vector3(0.70, 0, 0.71).normalized()
+			world.beast.wake(Land.BOSS)
+			world.beast.expose(6.0)
+			world.hero.set_physics_process(false)
+			world.hero.rig.animate(0.016, 0.0, world.hero._yaw(), 8, 0.11, false, false)
+			world._show_tip("抬起前爪，朝面前的敌人拍下去。", 2.4)
+		"pounce":
+			world.land.open_bridge(true)
+			world.hero.position = Vector3(-1.20, 0.012, -9.27)
+			world.hero.heading = Vector3(0.70, 0, 0.71).normalized()
+			world.beast.wake(Land.BOSS)
+			world.beast.expose(6.0)
+			world.hero.set_physics_process(false)
+			world.hero.rig.animate(0.016, 0.0, world.hero._yaw(), 9, 0.22, false, false)
+			world._show_tip("后腿一蹬，整个人扑出去。", 2.4)
 	world._update_camera(1.0, true)
 	for i in 18:
 		await process_frame

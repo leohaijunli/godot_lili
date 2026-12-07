@@ -73,13 +73,20 @@ func animate(delta: float, speed: float, yaw: float, mode: int, age: float, snif
 	var crouch_target := 1.0 if mode == 6 else (0.66 if mode == 2 else 0.0)
 	_crouch = lerpf(_crouch, crouch_target, blend)
 	_sniff = lerpf(_sniff, 1.0 if sniffing else 0.0, blend)
+	var paw_swing := 0.0
+	if mode == 8:
+		paw_swing = smoothstep(0.0, 0.07, age) * (1.0 - smoothstep(0.13, 0.29, age))
+	var pounce := 0.0
+	if mode == 9:
+		pounce = sin(clampf(age / 0.52, 0.0, 1.0) * PI)
+	_pose.position.y = pounce * 0.30
 	var bounce := cos(_gait * 2.0) * 0.033 * _running
 	var lean := (0.16 if mode == 3 else 0.0) + 0.08 * _sniff
 	_trunk.position.y = bounce - _crouch * 0.18
-	_trunk.rotation.x = lean + _crouch * 0.073
-	_trunk.rotation.z = sin(_gait) * 0.038 * _running
-	_head.position = Vector3(-0.021, 1.956 + bounce - _sniff * 0.27 - _crouch * 0.29, 0.781 + _sniff * 0.11)
-	_head.rotation = Vector3(-0.065 + lean + 0.19 * _sniff + 0.26 * _crouch, 0.104 + sin(_time * 1.12) * 0.045 * (1.0 - _running), 0.036 + sin(_gait) * 0.027 * _running - 0.097 * _crouch)
+	_trunk.rotation.x = lean + _crouch * 0.073 - 0.27 * pounce + 0.17 * paw_swing
+	_trunk.rotation.z = sin(_gait) * 0.038 * _running - 0.15 * paw_swing
+	_head.position = Vector3(-0.021, 1.956 + bounce - _sniff * 0.27 - _crouch * 0.29 + pounce * 0.05, 0.781 + _sniff * 0.11)
+	_head.rotation = Vector3(-0.065 + lean + 0.19 * _sniff + 0.26 * _crouch - 0.20 * pounce + 0.12 * paw_swing, 0.104 + sin(_time * 1.12) * 0.045 * (1.0 - _running), 0.036 + sin(_gait) * 0.027 * _running - 0.097 * _crouch - 0.09 * paw_swing)
 	for i in _legs.size():
 		var phase_offset := [0.0, 0.48, 0.58, 0.09]
 		var t := fposmod(_gait / TAU + float(phase_offset[i]), 1.0)
@@ -87,9 +94,12 @@ func animate(delta: float, speed: float, yaw: float, mode: int, age: float, snif
 		var foot_lift := 0.0 if t <= 0.54 else sin(PI * (t - 0.54) / 0.46) * (0.26 if i < 2 else 0.32)
 		var limb := _legs[i]
 		var mat := limb.material_override as ShaderMaterial
-		mat.set_shader_parameter("stride", stroke * _running + (0.145 * _crouch if i < 2 else -0.09 * _crouch))
+		var swing := paw_swing * (0.98 if i == 1 else 0.30)
+		var leap := pounce * (0.30 if i < 2 else -0.26)
+		mat.set_shader_parameter("stride", stroke * _running + (0.145 * _crouch if i < 2 else -0.09 * _crouch) + swing + leap)
 		var paw := 0.27 * _crouch if mode == 6 and i == 1 else 0.0
-		mat.set_shader_parameter("lift", foot_lift * _running + paw)
+		var lifted := paw + paw_swing * (0.94 if i == 1 else 0.26) + pounce * (0.42 if i < 2 else 0.26)
+		mat.set_shader_parameter("lift", foot_lift * _running + lifted)
 	var sweep := 0.0
 	if mode == 5:
 		var snap := smoothstep(0.015, 0.219, age)

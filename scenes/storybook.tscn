@@ -1,0 +1,55 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/atelier.gd" id="1_orbit"]
+[ext_resource type="PackedScene" path="res://scenes/lili_ink.tscn" id="2_dog"]
+[ext_resource type="Shader" path="res://materials/ink/garden_paper.gdshader" id="3_paper"]
+[ext_resource type="Script" path="res://scripts/ink_garden.gd" id="4_garden"]
+[ext_resource type="Script" path="res://scripts/storybook_hud.gd" id="5_hud"]
+
+[sub_resource type="Environment" id="Environment_paper"]
+background_mode = 1
+background_color = Color(0.965, 0.897, 0.778, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_paper"]
+shader = ExtResource("3_paper")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_paper"]
+size = Vector2(210, 210)
+
+[node name="AutumnInkTale" type="Node3D"]
+script = ExtResource("1_orbit")
+
+[node name="PaperTone" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_paper")
+
+[node name="PaintedHills" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.005, 0)
+material_override = SubResource("ShaderMaterial_paper")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_paper")
+
+[node name="AutumnGarden" type="Node3D" parent="."]
+script = ExtResource("4_garden")
+
+[node name="Lili" parent="." instance=ExtResource("2_dog")]
+
+[node name="OrbitCamera" type="Camera3D" parent="."]
+position = Vector3(4.179, 3.022, 10.004)
+rotation = Vector3(-0.126, 0.505, 0)
+projection = 1
+current = true
+size = 5.24
+near = 0.1
+far = 139.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Editorial" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_hud")

@@ -1,0 +1,70 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/lili.tscn" id="1_rig"]
+[ext_resource type="ArrayMesh" path="res://art/ink_head.res" id="2_head"]
+[ext_resource type="ArrayMesh" path="res://art/ink_nose.res" id="3_nose"]
+[ext_resource type="ArrayMesh" path="res://art/ink_eye_negative.res" id="4_neg"]
+[ext_resource type="ArrayMesh" path="res://art/ink_eye_positive.res" id="5_pos"]
+[ext_resource type="Texture2D" path="res://art/ink_face_pigment.res" id="6_pigment"]
+[ext_resource type="Shader" path="res://materials/ink/lili_ink.gdshader" id="7_coat"]
+[ext_resource type="Shader" path="res://materials/ink/ink_edge.gdshader" id="8_ink_edge"]
+[ext_resource type="Shader" path="res://materials/ink/ink_nose.gdshader" id="9_painted_nose"]
+[ext_resource type="Shader" path="res://materials/ink/ink_eye.gdshader" id="10_painted_eye"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_edge"]
+shader = ExtResource("8_ink_edge")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_face_edge"]
+shader = ExtResource("8_ink_edge")
+shader_parameter/delicate_face = true
+shader_parameter/outline = Color(0.319, 0.235, 0.208, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_book_body"]
+next_pass = SubResource("ShaderMaterial_edge")
+shader = ExtResource("7_coat")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_book_head"]
+next_pass = SubResource("ShaderMaterial_face_edge")
+shader = ExtResource("7_coat")
+shader_parameter/head = true
+shader_parameter/face_pigment = ExtResource("6_pigment")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_book_nose"]
+shader = ExtResource("9_painted_nose")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_book_neg"]
+resource_local_to_scene = true
+shader = ExtResource("10_painted_eye")
+shader_parameter/eye_side = -1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_book_pos"]
+resource_local_to_scene = true
+shader = ExtResource("10_painted_eye")
+shader_parameter/eye_side = 1.0
+
+[node name="LiliInk" instance=ExtResource("1_rig")]
+
+[node name="SeatedSculpt" parent="." index="0"]
+material_override = SubResource("ShaderMaterial_book_body")
+
+[node name="NeedledFibres" parent="SeatedSculpt" index="0"]
+visible = false
+
+[node name="Face" parent="Head" index="0"]
+material_override = SubResource("ShaderMaterial_book_head")
+mesh = ExtResource("2_head")
+
+[node name="NeedledFibres" parent="Head/Face" index="0"]
+visible = false
+
+[node name="Nose" parent="Head" index="1"]
+material_override = SubResource("ShaderMaterial_book_nose")
+mesh = ExtResource("3_nose")
+
+[node name="EyeNegative" parent="Head" index="2"]
+material_override = SubResource("ShaderMaterial_book_neg")
+mesh = ExtResource("4_neg")
+
+[node name="EyePositive" parent="Head" index="3"]
+material_override = SubResource("ShaderMaterial_book_pos")
+mesh = ExtResource("5_pos")

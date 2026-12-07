@@ -1,0 +1,86 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/atelier.gd" id="1_atelier"]
+[ext_resource type="PackedScene" path="res://scenes/lili.tscn" id="2_lili"]
+[ext_resource type="Shader" path="res://materials/floor.gdshader" id="3_floor"]
+[ext_resource type="Script" path="res://scripts/plinth.gd" id="4_plinth"]
+[ext_resource type="Script" path="res://scripts/atelier_hud.gd" id="5_hud"]
+
+[sub_resource type="Environment" id="Environment_studio"]
+background_color = Color(0.938, 0.877, 0.774, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.961, 0.910, 1)
+ambient_light_sky_contribution = 0.0
+ambient_light_energy = 0.56
+reflected_light_source = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_floor"]
+shader = ExtResource("3_floor")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(175, 175)
+
+[node name="FeltAtelier" type="Node3D"]
+script = ExtResource("1_atelier")
+
+[node name="Studio" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_studio")
+
+[node name="WindowKey" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.914, -0.601, 0)
+light_color = Color(1, 0.964, 0.917, 1)
+light_energy = 0.86
+light_specular = 0.36
+shadow_enabled = true
+shadow_bias = 0.062
+shadow_normal_bias = 0.65
+shadow_blur = 2.5
+directional_shadow_mode = 1
+directional_shadow_split_1 = 0.63
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 25.0
+
+[node name="BounceFill" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.31, 0.675, 0)
+light_color = Color(0.874, 0.926, 0.966, 1)
+light_energy = 0.31
+light_specular = 0.30
+
+[node name="HoneyRim" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.646, 2.690, 0)
+light_color = Color(1, 0.906, 0.796, 1)
+light_energy = 0.48
+light_specular = 0.25
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.280, 0)
+material_override = SubResource("ShaderMaterial_floor")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="StitchedPlinth" type="Node3D" parent="."]
+position = Vector3(0, 0, -0.29)
+script = ExtResource("4_plinth")
+
+[node name="Lili" parent="." instance=ExtResource("2_lili")]
+
+[node name="OrbitCamera" type="Camera3D" parent="."]
+position = Vector3(4.179, 3.022, 10.004)
+rotation = Vector3(-0.126, 0.505, 0)
+projection = 1
+current = true
+size = 5.24
+near = 0.1
+far = 139.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Editorial" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_hud")

@@ -1,0 +1,89 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="Script" path="res://scripts/lili.gd" id="1_dog"]
+[ext_resource type="ArrayMesh" path="res://art/body.res" id="2_body"]
+[ext_resource type="ArrayMesh" path="res://art/head.res" id="3_head"]
+[ext_resource type="ArrayMesh" path="res://art/nose.res" id="4_nose"]
+[ext_resource type="ArrayMesh" path="res://art/eye.res" id="5_eye"]
+[ext_resource type="Shader" path="res://materials/felt.gdshader" id="6_felt"]
+[ext_resource type="Shader" path="res://materials/nose.gdshader" id="7_nose"]
+[ext_resource type="Shader" path="res://materials/eye.gdshader" id="8_eye"]
+[ext_resource type="ArrayMesh" path="res://art/body_nap.res" id="9_body_nap"]
+[ext_resource type="ArrayMesh" path="res://art/head_nap.res" id="10_head_nap"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_body"]
+shader = ExtResource("6_felt")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_head"]
+shader = ExtResource("6_felt")
+shader_parameter/head = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_body_nap"]
+shader = ExtResource("6_felt")
+shader_parameter/lint = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_head_nap"]
+shader = ExtResource("6_felt")
+shader_parameter/head = true
+shader_parameter/lint = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nose"]
+shader = ExtResource("7_nose")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_eye_negative"]
+resource_local_to_scene = true
+shader = ExtResource("8_eye")
+shader_parameter/eye_side = -1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_eye_positive"]
+resource_local_to_scene = true
+shader = ExtResource("8_eye")
+shader_parameter/eye_side = 1.0
+
+[node name="Lili" type="Node3D"]
+script = ExtResource("1_dog")
+
+[node name="SeatedSculpt" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_body")
+mesh = ExtResource("2_body")
+
+[node name="NeedledFibres" type="MeshInstance3D" parent="SeatedSculpt"]
+material_override = SubResource("ShaderMaterial_body_nap")
+cast_shadow = 0
+mesh = ExtResource("9_body_nap")
+
+[node name="Head" type="Node3D" parent="."]
+position = Vector3(-0.027, 2.420, 0.338)
+rotation = Vector3(-0.025, 0.312, 0.058)
+
+[node name="Face" type="MeshInstance3D" parent="Head"]
+material_override = SubResource("ShaderMaterial_head")
+mesh = ExtResource("3_head")
+
+[node name="NeedledFibres" type="MeshInstance3D" parent="Head/Face"]
+material_override = SubResource("ShaderMaterial_head_nap")
+cast_shadow = 0
+mesh = ExtResource("10_head_nap")
+
+[node name="Nose" type="MeshInstance3D" parent="Head"]
+position = Vector3(0, -0.312, 1.151)
+rotation = Vector3(-0.142, 0, 0)
+material_override = SubResource("ShaderMaterial_nose")
+mesh = ExtResource("4_nose")
+
+[node name="EyeNegative" type="MeshInstance3D" parent="Head"]
+position = Vector3(-0.383, 0.225, 0.514)
+rotation = Vector3(-0.038, -0.286, -0.149)
+material_override = SubResource("ShaderMaterial_eye_negative")
+cast_shadow = 0
+mesh = ExtResource("5_eye")
+
+[node name="EyePositive" type="MeshInstance3D" parent="Head"]
+position = Vector3(0.383, 0.224, 0.517)
+rotation = Vector3(-0.035, 0.286, 0.149)
+material_override = SubResource("ShaderMaterial_eye_positive")
+cast_shadow = 0
+mesh = ExtResource("5_eye")
+
+[node name="ReactionAnchor" type="Marker3D" parent="Head"]
+position = Vector3(0.587, 0.663, 0.500)

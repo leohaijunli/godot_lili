@@ -1,0 +1,43 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/adventure/old_bridge.gd" id="1_chapter"]
+[ext_resource type="Script" path="res://scripts/adventure/bridge_world.gd" id="2_map"]
+[ext_resource type="Script" path="res://scripts/adventure/player.gd" id="3_lili"]
+[ext_resource type="Script" path="res://scripts/adventure/chapter_hud.gd" id="4_hud"]
+
+[sub_resource type="Environment" id="Environment_paper"]
+background_mode = 1
+background_color = Color(0.92, 0.854, 0.703, 1)
+
+[node name="OldReedBridge" type="Node3D"]
+script = ExtResource("1_chapter")
+
+[node name="RicePaper" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_paper")
+
+[node name="Land" type="Node3D" parent="."]
+script = ExtResource("2_map")
+
+[node name="Lili" type="CharacterBody3D" parent="."]
+script = ExtResource("3_lili")
+
+[node name="FollowingCamera" type="Camera3D" parent="."]
+position = Vector3(4.8, 10.75, 17.2)
+rotation = Vector3(-0.69, 0.403, 0)
+current = true
+projection = 1
+size = 9.65
+near = 0.07
+far = 79.0
+
+[node name="InkOnPaper" type="CanvasLayer" parent="."]
+
+[node name="HUD" type="Control" parent="InkOnPaper"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_hud")
